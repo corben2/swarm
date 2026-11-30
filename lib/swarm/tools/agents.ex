@@ -9,7 +9,7 @@ defmodule Swarm.Tools.Agents do
 
   @tool name: "list_agents",
         description: "List the agents you can hand tasks to, with what each does."
-  def list_agents(_args), do: Agents.list()
+  def list_agents(_args, context), do: Agents.list(context)
 
   @tool name: "ask_agent",
         description:
@@ -36,7 +36,7 @@ defmodule Swarm.Tools.Agents do
   def define_agent(%{"name" => name} = args) do
     Agents.define(name, %{
       description: args["description"],
-      system: args["system"],
+      system_prompt: args["system"],
       tools: Map.get(args, "tools") || []
     })
   end

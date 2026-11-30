@@ -11,14 +11,14 @@ defmodule Swarm.Workflows do
   Every run happens under a session `context` (for example the project
   root). Workflows pass it to the agents they run; they can't change it.
 
-  Workflows live in ETS, so they last as long as the application does.
+  Workflows are stored in the database, with every saved version kept.
   """
 
-  use GenServer
+  import Ecto.Query
 
-  alias Swarm.Workflows.Compiler
+  alias Swarm.Repo
+  alias Swarm.Workflows.{Compiler, Version, Workflow}
 
-  @table __MODULE__
   @name_format ~r/^[a-z][a-z0-9_]{0,63}$/
   @max_workflows 200
   @max_depth 3
@@ -29,14 +29,6 @@ defmodule Swarm.Workflows do
           source: String.t(),
           code: String.t()
         }
-
-  def start_link(opts \\ []), do: GenServer.start_link(__MODULE__, opts, name: __MODULE__)
-
-  @impl true
-  def init(_opts) do
-    :ets.new(@table, [:named_table, :public, :set, read_concurrency: true])
-    {:ok, nil}
-  end
 
   @doc "The deepest a workflow may nest other workflows."
   def max_depth, do: @max_depth
@@ -98,37 +90,94 @@ defmodule Swarm.Workflows do
 
   @doc "Every workflow's name and description."
   def list do
-    @table
-    |> :ets.tab2list()
-    |> Enum.map(fn {_name, wf} -> Map.take(wf, [:name, :description]) end)
-    |> Enum.sort_by(& &1.name)
+    Repo.all(
+      from w in Workflow, order_by: w.name, select: %{name: w.name, description: w.description}
+    )
   end
 
-  @doc "A workflow, including its source."
+  @doc "Every workflow, with its source and version, for the UI."
+  def list_full, do: Repo.all(from w in Workflow, order_by: w.name)
+
+  @doc "A workflow's earlier versions, newest first."
+  def versions(name) do
+    Repo.all(
+      from v in Version,
+        join: w in assoc(v, :workflow),
+        where: w.name == ^name,
+        order_by: [desc: v.version]
+    )
+  end
+
+  @doc """
+  A workflow, as plain data: name, description, source, compiled code and
+  version. (It's passed to the workflow host, which records it in the
+  journal.)
+  """
   @spec get(String.t()) :: {:ok, workflow()} | {:error, String.t()}
   def get(name) do
-    case :ets.lookup(@table, name) do
-      [{^name, wf}] -> {:ok, wf}
-      [] -> {:error, "no workflow named #{inspect(name)}"}
+    case Repo.get_by(Workflow, name: name) do
+      nil -> {:error, "no workflow named #{inspect(name)}"}
+      wf -> {:ok, Map.take(wf, [:name, :description, :source, :code, :version])}
     end
   end
 
-  @doc "Compiles, checks and saves a workflow, replacing one with the same name."
+  @doc """
+  Compiles, checks and saves a workflow. Saving over an existing name makes
+  a new version and keeps the old one.
+  """
   @spec save(String.t(), String.t(), String.t()) :: {:ok, String.t()} | {:error, String.t()}
   def save(name, description, source)
       when is_binary(name) and is_binary(description) and is_binary(source) do
     with :ok <- check_name(name),
-         :ok <- check_room(name),
          :ok <- check_description(description),
          {:ok, code} <- Compiler.compile(source) do
-      wf = %{name: name, description: description, source: source, code: code}
-      :ets.insert(@table, {name, wf})
-      {:ok, name}
+      Repo.transaction(fn ->
+        case Repo.get_by(Workflow, name: name) do
+          nil ->
+            if Repo.aggregate(Workflow, :count) >= @max_workflows do
+              Repo.rollback("the workflow library is full (#{@max_workflows} workflows)")
+            end
+
+            wf =
+              Repo.insert!(%Workflow{
+                name: name,
+                description: description,
+                source: source,
+                code: code
+              })
+
+            Repo.insert!(%Version{workflow_id: wf.id, version: 1, source: source})
+
+          wf ->
+            version = wf.version + 1
+
+            wf
+            |> Ecto.Changeset.change(
+              description: description,
+              source: source,
+              code: code,
+              version: version
+            )
+            |> Repo.update!()
+
+            Repo.insert!(%Version{workflow_id: wf.id, version: version, source: source})
+        end
+
+        name
+      end)
     end
   end
 
   def save(_name, _description, _source),
     do: {:error, "name, description and source must all be strings"}
+
+  @doc "Deletes a workflow and its versions."
+  def delete(name) do
+    case Repo.get_by(Workflow, name: name) do
+      nil -> {:error, "no workflow named #{inspect(name)}"}
+      wf -> with {:ok, _} <- Repo.delete(wf), do: :ok
+    end
+  end
 
   @doc """
   Runs a workflow with `arg` and waits for its result.
@@ -177,19 +226,10 @@ defmodule Swarm.Workflows do
   def result({:error, {:workflow_error, message}}, name), do: {:error, "#{name}: #{message}"}
   def result({:error, reason}, name), do: {:error, "#{name}: #{inspect(reason)}"}
 
-  @doc "Deletes every workflow. Meant for tests."
-  def clear, do: :ets.delete_all_objects(@table)
-
   defp check_name(name) do
     if Regex.match?(@name_format, name),
       do: :ok,
       else: {:error, "workflow names are snake_case, like \"review_and_fix\""}
-  end
-
-  defp check_room(name) do
-    if :ets.info(@table, :size) < @max_workflows or :ets.member(@table, name),
-      do: :ok,
-      else: {:error, "the workflow library is full (#{@max_workflows} workflows)"}
   end
 
   defp check_description(""),

@@ -1,20 +1,14 @@
 defmodule Swarm.WorkflowsTest do
-  use ExUnit.Case, async: false
+  use Swarm.DataCase, async: false
 
   alias Swarm.FakeLLM
   alias Swarm.Workflows
   alias Swarm.Workflows.Compiler
 
-  setup do
-    Workflows.clear()
-    Swarm.Agents.reset()
-    :ok
-  end
-
   describe "compiling" do
     test "accepts def/defp clauses with guards, helpers and pipes" do
       source = ~S"""
-      def init(n) when is_integer(n), do: {:next, {:a, {Actions, :skill, ["x", n]}}, n |> double()}
+      def init(n) when is_integer(n), do: {:next, {:a, {Actions, :agent, ["Worker", "x"]}}, n |> double()}
       def handle_output(_output, state), do: {:stop, state}
       defp double(n), do: n * 2
       """
