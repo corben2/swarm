@@ -218,11 +218,8 @@ defmodule SwarmWeb.SessionLive do
                 {if m.role == "user", do: "You", else: @session.profile_name} · {ago(m.inserted_at)}
                 <span :if={m.role == "user" and not m.delivered} class="italic">(not read yet)</span>
               </div>
-              <div class={[
-                "chat-bubble whitespace-pre-wrap",
-                if(m.role == "user", do: "chat-bubble-primary")
-              ]}>
-                {m.content}
+              <div class={["chat-bubble", if(m.role == "user", do: "chat-bubble-primary")]}>
+                <p class="whitespace-pre-wrap" phx-no-format>{m.content}</p>
               </div>
             </div>
             <p :if={@messages == []} class="text-sm opacity-70">No messages yet.</p>
@@ -250,7 +247,7 @@ defmodule SwarmWeb.SessionLive do
           <div :if={not active?(@session) and @session.result} class="card bg-base-200">
             <div class="card-body">
               <h2 class="card-title text-base">Result</h2>
-              <p class="whitespace-pre-wrap text-sm">{@session.result}</p>
+              <p class="whitespace-pre-wrap text-sm" phx-no-format>{@session.result}</p>
             </div>
           </div>
         </section>
@@ -347,9 +344,7 @@ defmodule SwarmWeb.SessionLive do
         <div class="space-y-2 max-h-[28rem] overflow-y-auto text-sm">
           <div :for={m <- @detail.messages} class="border-l-2 border-base-300 pl-2">
             <div class="text-xs font-semibold opacity-70">{message_role(m)}</div>
-            <div :if={m[:content] not in [nil, ""]} class="whitespace-pre-wrap">
-              {truncate(m.content, 2_000)}
-            </div>
+            <p :if={m[:content] not in [nil, ""]} class="whitespace-pre-wrap" phx-no-format>{truncate(m.content, 2_000)}</p>
             <div :for={call <- Map.get(m, :tool_calls, [])} class="font-mono text-xs">
               → {call.name}({truncate(Jason.encode!(call.args), 300)})
             </div>

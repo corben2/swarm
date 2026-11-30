@@ -219,15 +219,25 @@ defmodule Swarm.Sessions.Tracker do
     {status, text} =
       case result do
         {:ok, %{text: text}} -> {"finished", text}
-        {:ok, {:error, reason}} -> {"failed", inspect(reason)}
+        {:ok, {:error, reason}} -> {"failed", reason_text(reason)}
         {:error, :cancelled} -> {if(state.over_budget, do: "over_budget", else: "cancelled"), nil}
-        {:error, reason} -> {"failed", inspect(reason)}
+        {:error, reason} -> {"failed", reason_text(reason)}
         other -> {"finished", inspect(other)}
       end
 
     Sessions.set(state.id, status: status, result: text)
     Sessions.broadcast(state.id, {:finished, status})
   end
+
+  defp reason_text({:llm, message}) when is_binary(message),
+    do: "The model call failed: " <> message
+
+  defp reason_text({:llm, {exception, _stack}}) when is_exception(exception),
+    do: "The model call failed: " <> Exception.message(exception)
+
+  defp reason_text({:llm, reason}), do: "The model call failed: " <> inspect(reason)
+  defp reason_text(reason) when is_binary(reason), do: reason
+  defp reason_text(reason), do: inspect(reason)
 
   defp set_status(%{status: status} = state, status), do: state
 
