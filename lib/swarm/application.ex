@@ -11,6 +11,7 @@ defmodule Swarm.Application do
         Swarm.Repo,
         {DNSCluster, query: Application.get_env(:swarm, :dns_cluster_query) || :ignore},
         {Phoenix.PubSub, name: Swarm.PubSub},
+        Swarm.MCP.Supervisor,
         Sluice,
         Sluice.AI,
         Swarm.Sessions.Supervisor,
