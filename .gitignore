@@ -35,3 +35,6 @@ swarm-*.tar
 npm-debug.log
 /assets/node_modules/
 
+
+# Local settings and secrets
+/.env

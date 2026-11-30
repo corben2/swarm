@@ -1,5 +1,19 @@
 import Config
 
+# Settings from a .env file (see .env.example), outside tests. Variables
+# already set in the environment win.
+if config_env() != :test and File.exists?(".env") do
+  for line <- File.read!(".env") |> String.split("\n"),
+      line = String.trim(line),
+      line != "" and not String.starts_with?(line, "#"),
+      [key, value] <- [String.split(line, "=", parts: 2)],
+      value = value |> String.trim() |> String.trim("\"") |> String.trim("'"),
+      value != "",
+      System.get_env(String.trim(key)) in [nil, ""] do
+    System.put_env(String.trim(key), value)
+  end
+end
+
 # Database overrides for any environment.
 if url = System.get_env("DATABASE_URL") do
   config :swarm, Swarm.Repo, url: url

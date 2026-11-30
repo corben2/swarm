@@ -69,9 +69,24 @@ defmodule Swarm.Profiles do
   defp system_prompt(profile), do: profile.system_prompt
 
   @doc "Creates the starting profiles if there are none."
+  #
+  # Safe to run concurrently (the app's boot and `mix run priv/repo/seeds.exs`
+  # both call it): a default someone else just created fails the unique
+  # name check, and that's fine.
   def ensure_defaults do
     if Repo.aggregate(Profile, :count) == 0 do
-      for attrs <- defaults(), do: {:ok, _} = create(attrs)
+      for attrs <- defaults() do
+        case create(attrs) do
+          {:ok, _profile} ->
+            :ok
+
+          {:error, %Ecto.Changeset{errors: [name: _]}} ->
+            :ok
+
+          {:error, changeset} ->
+            raise "couldn't create the #{attrs.name} agent: #{inspect(changeset.errors)}"
+        end
+      end
     end
 
     :ok

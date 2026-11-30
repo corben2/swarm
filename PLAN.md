@@ -37,73 +37,73 @@ Status markers: `[ ]` todo, `[x]` done, `[~]` partly done / see notes.
 
 ## Phase 1: App skeleton and persistence (must-have)
 
-- [ ] Turn `swarm` into a Phoenix LiveView app (keep the existing modules),
+- [x] Turn `swarm` into a Phoenix LiveView app (keep the existing modules),
       with Postgres via Ecto, `docker-compose.yml` for Postgres, `.env.example`.
-- [ ] Sluice journal on `sluice_ecto`; `Sluice.resume_all()` on boot.
-- [ ] Ecto schemas: `profiles`, `workflows` (with versions), `sessions`
+- [x] Sluice journal on `sluice_ecto`; `Sluice.resume_all()` on boot.
+- [x] Ecto schemas: `profiles`, `workflows` (with versions), `sessions`
       (id, profile, trigger, status, result, timestamps), `session_messages`
       (durable chat inbox: messages persist until delivered), `triggers`,
       `trigger_runs`, `mcp_servers`.
-- [ ] Move agent definitions and workflows from ETS to Postgres, so resumed
+- [x] Move agent definitions and workflows from ETS to Postgres, so resumed
       sessions find the agents and workflows they use.
-- [ ] Seed profiles: a general Lead (delegates + writes workflows), Worker,
+- [x] Seed profiles: a general Lead (delegates + writes workflows), Worker,
       SecurityReviewer, QualityReviewer, Summarizer.
 
 ## Phase 2: General orchestrator (must-have)
 
-- [ ] `Swarm.Profiles`: CRUD + validation; build a `Sluice.AI.DynamicAgent`
+- [x] `Swarm.Profiles`: CRUD + validation; build a `Sluice.AI.DynamicAgent`
       config from a profile (tools from built-ins + MCP, capabilities, budgets).
-- [ ] Sessions API: `Swarm.Sessions.start(profile, input, trigger)`, list,
+- [x] Sessions API: `Swarm.Sessions.start(profile, input, trigger)`, list,
       get, send message, finish, cancel; status kept in Postgres from Sluice
       events (a small listener per session).
-- [ ] Capabilities: delegation tools (`ask_agent`, `define_agent`,
+- [x] Capabilities: delegation tools (`ask_agent`, `define_agent`,
       `list_agents`) and workflow tools, granted per profile; sub-agents get
       them only if their profile allows; `check_mine` scoped to the caller's
       own subtree (works for sub-agents too).
-- [ ] Workflow actions can run any profile by name (not just the defaults),
+- [x] Workflow actions can run any profile by name (not just the defaults),
       with the session context.
-- [ ] Session-wide guardrails: max depth, max total agents, token budget
+- [~] Session-wide guardrails: max depth, max total agents, token budget
       across the whole tree (sum usage from events; cancel the tree when over).
 
 ## Phase 3: Triggers (must-have: API + webhook; should: schedule)
 
-- [ ] `POST /api/sessions` (bearer token) to start a profile with input;
+- [x] `POST /api/sessions` (bearer token) to start a profile with input;
       `GET /api/sessions/:id` for status/result; `POST /api/sessions/:id/messages`.
-- [ ] Webhooks: `POST /hooks/:trigger_id` with a per-trigger secret (header or
+- [x] Webhooks: `POST /hooks/:trigger_id` with a per-trigger secret (header or
       HMAC). The trigger maps the payload to the agent's input with a template
       (`{{payload.title}}`), and the raw payload goes into the agent's context.
-- [ ] Trigger runs recorded (payload, session, outcome); optional callback URL.
-- [ ] Scheduled triggers (cron) via a small scheduler process (or Oban if
+- [~] Trigger runs recorded (payload, session, outcome); optional callback URL.
+- [x] Scheduled triggers (cron) via a small scheduler process (or Oban if
       worth it).
 
 ## Phase 4: MCP tools (should-have)
 
-- [ ] MCP client for stdio and HTTP servers (use an existing Elixir MCP
+- [x] MCP client for stdio and HTTP servers (use an existing Elixir MCP
       client library if one fits; otherwise a minimal JSON-RPC client).
-- [ ] `sluice_ai`: tools defined as data at runtime (name, description, JSON
+- [x] `sluice_ai`: tools defined as data at runtime (name, description, JSON
       schema, executor MFA), not only `use Sluice.AI.Tool` modules.
-- [ ] MCP servers configured in the UI (command/args/env or URL/headers);
+- [x] MCP servers configured in the UI (command/args/env or URL/headers);
       their tools listed and selectable per profile.
-- [ ] Secrets (API keys, MCP env) kept out of the journal and model context.
+- [x] Secrets (API keys, MCP env) kept out of the journal and model context.
 
 ## Phase 5: LiveView UI (must-have)
 
-- [ ] Auth: single password from env (it may hold work code and credentials).
-- [ ] Profiles: list/create/edit (prompt, model, tools, MCP servers,
+- [x] Auth: single password from env (it may hold work code and credentials).
+- [x] Profiles: list/create/edit (prompt, model, tools, MCP servers,
       sub-agents, capabilities, mode, budgets, root).
-- [ ] Sessions: list with status; start a chat with any profile.
-- [ ] Session page: chat with the agent; live swarm tree (nodes: agents and
+- [x] Sessions: list with status; start a chat with any profile.
+- [x] Session page: chat with the agent; live swarm tree (nodes: agents and
       workflows, status, current action); click a node for its messages, tool
       calls, outputs, tokens; cancel any node.
-- [ ] Workflows: library, source view, versions, delete.
-- [ ] Triggers: create/edit, copy webhook URL + secret, recent runs.
+- [x] Workflows: library, source view, versions, delete.
+- [x] Triggers: create/edit, copy webhook URL + secret, recent runs.
 
 ## Phase 6: Ship it (must-have)
 
-- [ ] README quickstart: Postgres up, `mix setup`, env vars, `mix phx.server`.
-- [ ] End-to-end tests with the fake model: UI chat, webhook-triggered task,
+- [x] README quickstart: Postgres up, `mix setup`, env vars, `mix phx.server`.
+- [x] End-to-end tests with the fake model: UI chat, webhook-triggered task,
       a sub-agent writing and running its own workflow, crash and resume.
-- [ ] Commit everything (local commits only, no pushes).
+- [x] Commit everything (local commits only, no pushes).
 
 ## Later
 
@@ -124,3 +124,35 @@ Status markers: `[ ]` todo, `[x]` done, `[~]` partly done / see notes.
 - **Agent-written code** runs in Legion's sandbox and can only start agents
   and workflows; MCP tools are where real side effects live, so grant them
   per profile deliberately.
+
+## Where things stand (end of Nov 29 night)
+
+Everything above marked done is built and tested with a scripted model.
+Notes on the partial items:
+
+- **Guardrails:** max depth (agents 4, workflows 3), a session-wide token
+  budget (2M by default, cancels the whole tree), per-agent turn and token
+  limits, and 50 actions per workflow run are in. A cap on the total number
+  of agents per session isn't.
+- **Trigger runs** are recorded and shown in the UI; there's no callback
+  URL yet (poll `GET /api/sessions/:id` instead).
+
+### Try first, tomorrow
+
+1. `docker compose up -d`, `cp .env.example .env`, fill in `SWARM_MODEL`,
+   the provider's API key and `SWARM_PASSWORD`, then `mix setup` and
+   `mix phx.server`.
+2. A short real run: start a **Worker** session on a small folder ("list
+   the files and summarize the README"). It's the first time any of this
+   has talked to a real model, so this is the thing most likely to need a
+   fix.
+3. Then a **Lead** session with a bigger task, and watch the tree.
+
+### Next, when you want them
+
+- Approval steps for risky (MCP) tools, shown in the UI.
+- Streaming the agent's reply into the chat as it's written.
+- Context controls (`context/2`, per-tool context, `ask` as a building
+  block), and journal compaction for long conversations.
+- A cap on agents per session; a callback URL for triggers.
+- Replacing Legion's sandbox; MSSQL tested for real.

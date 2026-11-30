@@ -1,0 +1,14 @@
+# Postgres for Swarm. `docker compose up -d`, then `mix setup`.
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - swarm_db:/var/lib/postgresql/data
+
+volumes:
+  swarm_db:
