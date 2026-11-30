@@ -20,10 +20,25 @@ defmodule SwarmWeb.Router do
     get "/", PageController, :home
   end
 
-  # Other scopes may use custom stacks.
-  # scope "/api", SwarmWeb do
-  #   pipe_through :api
-  # end
+  pipeline :api_auth do
+    plug SwarmWeb.Plugs.APIAuth
+  end
+
+  scope "/api", SwarmWeb.API do
+    pipe_through [:api, :api_auth]
+
+    post "/sessions", SessionController, :create
+    get "/sessions/:id", SessionController, :show
+    post "/sessions/:id/messages", SessionController, :message
+    post "/sessions/:id/cancel", SessionController, :cancel
+  end
+
+  # Webhooks authenticate per trigger (see SwarmWeb.HookController).
+  scope "/hooks", SwarmWeb do
+    pipe_through :api
+
+    post "/:name", HookController, :fire
+  end
 
   # Enable LiveDashboard in development
   if Application.compile_env(:swarm, :dev_routes) do

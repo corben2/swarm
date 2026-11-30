@@ -24,7 +24,7 @@ defmodule Swarm.Application do
   # the app stopped. Off in tests, which set up their own data.
   defp boot do
     if Application.get_env(:swarm, :boot, true),
-      do: [Supervisor.child_spec({Task, &Swarm.boot/0}, id: :boot)],
+      do: [Supervisor.child_spec({Task, &Swarm.boot/0}, id: :boot), Swarm.Triggers.Scheduler],
       else: []
   end
 

@@ -46,6 +46,8 @@ defmodule SwarmWeb.Endpoint do
   plug Plug.Parsers,
     parsers: [:urlencoded, :multipart, :json],
     pass: ["*/*"],
+    # Webhooks are signed over the exact bytes sent, so keep the raw body.
+    body_reader: {SwarmWeb.RawBody, :read_body, []},
     json_decoder: Phoenix.json_library()
 
   plug Plug.MethodOverride

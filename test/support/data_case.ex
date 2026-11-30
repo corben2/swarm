@@ -29,20 +29,6 @@ defmodule Swarm.DataCase do
 
   setup tags do
     Swarm.DataCase.setup_sandbox(tags)
-
-    # Session trackers and workflows a test leaves running would outlive its
-    # database connection (and a restarted tracker could start a session
-    # again in the next test). Stop them before the sandbox closes; on_exit
-    # callbacks run in reverse order, so this runs first.
-    on_exit(fn ->
-      for {_, pid, _, _} <- DynamicSupervisor.which_children(Swarm.Sessions.TrackerSupervisor) do
-        DynamicSupervisor.terminate_child(Swarm.Sessions.TrackerSupervisor, pid)
-      end
-
-      Enum.each(Sluice.list(), &Sluice.cancel(&1.id))
-    end)
-
-    if tags[:defaults] != false, do: Swarm.Profiles.ensure_defaults()
     :ok
   end
 
@@ -52,6 +38,20 @@ defmodule Swarm.DataCase do
   def setup_sandbox(tags) do
     pid = Ecto.Adapters.SQL.Sandbox.start_owner!(Swarm.Repo, shared: not tags[:async])
     on_exit(fn -> Ecto.Adapters.SQL.Sandbox.stop_owner(pid) end)
+
+    # Session trackers and workflows a test leaves running would outlive its
+    # database connection (and a restarted tracker could start a session
+    # again in the next test). Stop them before the sandbox closes; on_exit
+    # callbacks run in reverse order, so this runs first.
+    on_exit(fn ->
+      for {_, child, _, _} <- DynamicSupervisor.which_children(Swarm.Sessions.TrackerSupervisor) do
+        DynamicSupervisor.terminate_child(Swarm.Sessions.TrackerSupervisor, child)
+      end
+
+      Enum.each(Sluice.list(), &Sluice.cancel(&1.id))
+    end)
+
+    if tags[:defaults] != false, do: Swarm.Profiles.ensure_defaults()
   end
 
   @doc """
