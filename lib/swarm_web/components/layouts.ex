@@ -33,37 +33,48 @@ defmodule SwarmWeb.Layouts do
 
   slot :inner_block, required: true
 
+  attr :wide, :boolean, default: false, doc: "use the full width (for the session view)"
+
   def app(assigns) do
     ~H"""
-    <header class="navbar px-4 sm:px-6 lg:px-8">
-      <div class="flex-1">
-        <a href="/" class="flex-1 flex w-fit items-center gap-2">
-          <img src={~p"/images/logo.svg"} width="36" />
-          <span class="text-sm font-semibold">v{Application.spec(:phoenix, :vsn)}</span>
-        </a>
+    <header class="navbar border-b border-base-300 px-4 sm:px-6">
+      <div class="flex-1 flex items-center gap-1">
+        <a href={~p"/"} class="btn btn-ghost text-lg font-semibold">Swarm</a>
+        <nav class="hidden sm:flex gap-1">
+          <.link navigate={~p"/"} class="btn btn-ghost btn-sm">Sessions</.link>
+          <.link navigate={~p"/profiles"} class="btn btn-ghost btn-sm">Agents</.link>
+          <.link navigate={~p"/workflows"} class="btn btn-ghost btn-sm">Workflows</.link>
+          <.link navigate={~p"/triggers"} class="btn btn-ghost btn-sm">Triggers</.link>
+          <.link navigate={~p"/mcp"} class="btn btn-ghost btn-sm">MCP servers</.link>
+        </nav>
       </div>
-      <div class="flex-none">
-        <ul class="flex flex-column px-1 space-x-4 items-center">
-          <li>
-            <a href="https://phoenixframework.org/" class="btn btn-ghost">Website</a>
-          </li>
-          <li>
-            <a href="https://github.com/phoenixframework/phoenix" class="btn btn-ghost">GitHub</a>
-          </li>
-          <li>
-            <.theme_toggle />
-          </li>
-          <li>
-            <a href="https://phoenix.hexdocs.pm/overview.html" class="btn btn-primary">
-              Get Started <span aria-hidden="true">&rarr;</span>
-            </a>
-          </li>
-        </ul>
+      <div class="flex-none flex items-center gap-2">
+        <.theme_toggle />
+        <.link
+          :if={SwarmWeb.Auth.enabled?()}
+          href={~p"/logout"}
+          method="delete"
+          class="btn btn-ghost btn-sm"
+        >
+          Log out
+        </.link>
       </div>
     </header>
+    <div :if={not SwarmWeb.Auth.enabled?()} class="bg-warning/20 text-sm px-4 sm:px-6 py-2">
+      No password is set, so anyone who can reach this port can use it. Set
+      <code>SWARM_PASSWORD</code>
+      to require one.
+    </div>
+    <nav class="sm:hidden flex flex-wrap gap-1 px-4 py-2 border-b border-base-300">
+      <.link navigate={~p"/"} class="btn btn-ghost btn-xs">Sessions</.link>
+      <.link navigate={~p"/profiles"} class="btn btn-ghost btn-xs">Agents</.link>
+      <.link navigate={~p"/workflows"} class="btn btn-ghost btn-xs">Workflows</.link>
+      <.link navigate={~p"/triggers"} class="btn btn-ghost btn-xs">Triggers</.link>
+      <.link navigate={~p"/mcp"} class="btn btn-ghost btn-xs">MCP</.link>
+    </nav>
 
-    <main class="px-4 py-20 sm:px-6 lg:px-8">
-      <div class="mx-auto max-w-2xl space-y-4">
+    <main class="px-4 py-8 sm:px-6">
+      <div class={["mx-auto space-y-6", if(@wide, do: "max-w-7xl", else: "max-w-4xl")]}>
         {render_slot(@inner_block)}
       </div>
     </main>

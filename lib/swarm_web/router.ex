@@ -14,10 +14,41 @@ defmodule SwarmWeb.Router do
     plug :accepts, ["json"]
   end
 
+  pipeline :authed do
+    plug SwarmWeb.Auth
+  end
+
   scope "/", SwarmWeb do
     pipe_through :browser
 
-    get "/", PageController, :home
+    get "/login", LoginController, :new
+    post "/login", LoginController, :create
+    delete "/logout", LoginController, :delete
+  end
+
+  scope "/", SwarmWeb do
+    pipe_through [:browser, :authed]
+
+    live_session :app, on_mount: [{SwarmWeb.Auth, :require_auth}] do
+      live "/", SessionsLive, :index
+      live "/sessions/:id", SessionLive, :show
+
+      live "/profiles", ProfilesLive, :index
+      live "/profiles/new", ProfilesLive, :new
+      live "/profiles/:id/edit", ProfilesLive, :edit
+
+      live "/workflows", WorkflowsLive, :index
+      live "/workflows/:name", WorkflowsLive, :show
+
+      live "/triggers", TriggersLive, :index
+      live "/triggers/new", TriggersLive, :new
+      live "/triggers/:id", TriggersLive, :show
+      live "/triggers/:id/edit", TriggersLive, :edit
+
+      live "/mcp", MCPLive, :index
+      live "/mcp/new", MCPLive, :new
+      live "/mcp/:id/edit", MCPLive, :edit
+    end
   end
 
   pipeline :api_auth do

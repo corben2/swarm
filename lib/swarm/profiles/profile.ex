@@ -42,7 +42,13 @@ defmodule Swarm.Profiles.Profile do
 
   def changeset(profile, attrs) do
     profile
-    |> cast(attrs, @fields, empty_values: [])
+    |> cast(attrs, @fields)
+    |> then(
+      &if(get_field(&1, :description) == nil, do: put_change(&1, :description, ""), else: &1)
+    )
+    |> drop_blank(:tools)
+    |> drop_blank(:mcp_servers)
+    |> drop_blank(:delegates)
     |> update_change(:model, &blank_to_nil/1)
     |> update_change(:root, &blank_to_nil/1)
     |> validate_required([:name, :system_prompt])
@@ -64,6 +70,14 @@ defmodule Swarm.Profiles.Profile do
     |> validate_string_list(:mcp_servers)
     |> validate_string_list(:delegates)
     |> unique_constraint(:name)
+  end
+
+  # Forms send "" so a list with nothing selected still arrives.
+  defp drop_blank(changeset, field) do
+    update_change(changeset, field, fn
+      list when is_list(list) -> Enum.reject(list, &(&1 == ""))
+      other -> other
+    end)
   end
 
   defp blank_to_nil(value) when is_binary(value) do
